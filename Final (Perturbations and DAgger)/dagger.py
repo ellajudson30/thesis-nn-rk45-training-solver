@@ -85,7 +85,8 @@ def rollout(fcn, t0, y0, tf, tol, model, train_mean, train_std):
         # of the network's last step, shrunk and retried while PI would reject it
         h_prop = solver.h_abs if err_last is None else pi_factor(err_last)*steps[-1]
         label = pi_accepted_step(solver, times[-1], solution[-1], h_prop) / steps[-1]
-        examples.append((feature, label, len(steps), times[-1], solution[-1][c]))
+        if np.isfinite(label) and label > 0:
+            examples.append((feature, label, len(steps), times[-1], solution[-1][c]))
 
         # Network chooses the next step
         x = (np.array(feature).reshape(1, -1) - train_mean) / train_std
@@ -96,8 +97,10 @@ def rollout(fcn, t0, y0, tf, tol, model, train_mean, train_std):
             break
 
         y_new, err_last = trial_step(solver, times[-1], solution[-1], h)
+        if not np.isfinite(err_last):
+            break
         d_new = deriv(times[-1] + h, y_new)
-        if not (np.all(np.isfinite(y_new)) and np.isfinite(err_last) and np.isfinite(d_new)):
+        if not np.isfinite(d_new):
             break
         times.append(times[-1] + h)
         solution.append(y_new)

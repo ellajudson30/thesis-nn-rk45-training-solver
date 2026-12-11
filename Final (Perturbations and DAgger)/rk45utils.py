@@ -231,13 +231,22 @@ def build_feature(times, derivs, steps, tol, y_now, stiff):
 
 def trial_step(solver, t, y, h):
     """Take one RK45 step of size h from (t, y) using the solver's tableau.
-    Returns the new solution and the error norm the PI controller would see."""
+    Returns the new solution and the error norm the PI controller would see.
+    A non-finite trial is reported with an infinite error norm."""
     y = np.asarray(y, dtype=float)
     K = np.empty((solver.n_stages + 1, solver.n), dtype=float)
-    f = np.asarray(solver.fun(t, y), dtype=float)
-    y_new, _ = rk_step(solver.fun, t, y, f, h, solver.A, solver.B, solver.C, K)
-    scale = solver.atol + np.maximum(np.abs(y), np.abs(y_new)) * solver.rtol
-    return y_new, solver._estimate_error_norm(K, h, scale)
+    try:
+        with np.errstate(over="raise", invalid="raise"):
+            f = np.asarray(solver.fun(t, y), dtype=float)
+            y_new, _ = rk_step(solver.fun, t, y, f, h, solver.A, solver.B, solver.C, K)
+            scale = solver.atol + np.maximum(np.abs(y), np.abs(y_new)) * solver.rtol
+            error_norm = solver._estimate_error_norm(K, h, scale)
+    except (FloatingPointError, OverflowError):
+        return np.full_like(y, np.nan), np.inf
+    if not (np.all(np.isfinite(y_new)) and np.all(np.isfinite(K))
+            and np.isfinite(error_norm)):
+        return y_new, np.inf
+    return y_new, error_norm
 
 def pi_factor(error_norm):
     """Step-size factor the PI controller applies after a step with this error norm
@@ -250,14 +259,14 @@ def pi_accepted_step(solver, t, y, h_proposed, max_tries=50):
     """Step PI would end up taking from (t, y) when it first proposes h_proposed: while the
     trial step's error norm is 1 or more, shrink it as RK45_counting._step_impl does and try
     again. Used for training labels, so the network learns PI's accepted step rather than
-    a first guess PI would have rejected."""
+    a first guess PI would have rejected. Returns NaN if all retries fail."""
     h = h_proposed
     for _ in range(max_tries):
         _, err = trial_step(solver, t, y, h)
         if np.isfinite(err) and err < 1:
             return h
         h *= 0.2 if not np.isfinite(err) else max(0.2, 0.9 * err ** (-1/5))
-    return h
+    return np.nan
 
 # Choose the solution component used in feature vectors
 def most_varying_component(fcn, t0, y0, tf, tol):
