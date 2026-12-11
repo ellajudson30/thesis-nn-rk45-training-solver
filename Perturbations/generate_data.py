@@ -269,17 +269,23 @@ def build_features_solhist(indices, times, solution, full_solution, time_steps, 
                 for k, p in enumerate(ps):
                     h_k = p*time_steps[i-n+k]
                     y_cur, err = trial_step(solver, t_cur, y_cur, h_k)
+                    if not np.isfinite(err):
+                        break
                     t_cur = t_cur + h_k
                     new_t.append(t_cur)
                     new_d.append(deriv(t_cur, y_cur))
                     new_h.append(h_k)
+                if len(new_h) != n:
+                    continue
                 feature = build_feature(t_win[:-n] + new_t, d_win[:-n] + new_d,
                                         steps[:-n] + new_h, tol, y_cur[sol_component],
                                         stiffness_estimate(fcn, t_cur, y_cur))
-                if not (np.isfinite(err) and np.all(np.isfinite(feature))):
-                    continue  # larger steps can blow up (e.g. y' = y^2 near its pole)
+                if not np.all(np.isfinite(feature)):
+                    continue
                 h_acc = pi_accepted_step(solver, t_cur, y_cur, pi_factor(err)*h_k)
-                examples.append((";".join(f"{p:.3f}" for p in ps), feature, h_acc/h_k))
+                ratio = h_acc/h_k
+                if np.isfinite(ratio) and ratio > 0:
+                    examples.append((";".join(f"{p:.3f}" for p in ps), feature, ratio))
 
             for p, feature, r_next in examples:
                 data_list.append(feature)
