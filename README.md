@@ -52,6 +52,31 @@ DAgger appends examples to the generated training data. To repeat that
 workflow from scratch, rerun data generation and initial training before
 running `dagger.py` again.
 
+## Experimental configuration
+
+The table lists the default settings in the repository. Source files are in
+each variant folder, except for `requirements.txt` at the repository root.
+
+| Setting | Default | Source |
+| --- | --- | --- |
+| Ensemble size and training seeds | Three networks trained with seeds `0`, `1`, and `2`. | `nn_model.py` |
+| Network architecture | 11 inputs, hidden layers of widths 64, 64, and 32 with Tanh activations, and one output. | `nn_model.py`, `rk45utils.py` |
+| Training target and loss | Mean squared error on the log of the next step size divided by the current step size. | `cross_valid.py` |
+| Epochs and batch size | 100 epochs per training run, with a batch size of 32. | `cross_valid.py` |
+| Optimizer and learning rate | Adam with a learning rate of `0.001`. | `cross_valid.py` |
+| Train/test split | 80/20 by trajectory group, with split seed `42`. | `cross_valid.py` |
+| Input standardization | Feature means and standard deviations computed on the training split. | `cross_valid.py` |
+| Training-data tolerances | `1e-3`, `1e-4`, `1e-6`, `1e-8`, and `1e-10`, each used as both the absolute and relative tolerance. | `generate_data.py`, `rk45utils.py` |
+| Perturbation settings | Baseline uses zero replays. The other variants attempt two replays per selected point, each rescaling the last three steps by independent log-uniform factors between `0.5` and `2.0`. Sampling seed `0`. | `generate_data.py` |
+| DAgger settings | Final variant only. Two rounds after initial training, with up to 3,000 steps per rollout and 30 retained examples per trajectory. Sampling seed `1`. | `dagger.py` |
+| Benchmark tolerances | `1e-4`, `1e-6`, and `1e-8`. | `thesis_testing.py` |
+| Reference solution | DOP853 with relative tolerance `1e-12` and absolute tolerance `1e-14`. | `thesis_testing.py` |
+| Software dependencies | Pinned package versions. | [`requirements.txt`](requirements.txt) |
+
+A trajectory group is defined by the ODE, its parameters, the initial
+condition, and the tolerance. The 80/20 split applies to groups, so the
+proportions of individual examples can differ.
+
 ## Run the baseline solver example
 
 After training the baseline ensemble, stay in the `Baseline` folder and run:
