@@ -97,9 +97,7 @@ selecting step sizes.
 
 ## Verification
 
-The Baseline and Perturbations workflows were tested end to end, from data
+All three variant workflows were tested end to end, from data
 generation and training through evaluation. Baseline was verified with
-`solve_example.py`, and Perturbations was evaluated with `thesis_testing.py`.
+`solve_example.py`, Perturbations and Final were evaluated with `thesis_testing.py`.
 The solver and model loader import successfully in all three variant folders.
-The full workflow for `Final (Perturbations and DAgger)` has yet to be tested
-from this release copy.
